@@ -1,12 +1,9 @@
 ﻿@page
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment env
+@using JWolfsEventPlanning.Models
+@inject FigletFontCatalog fontCatalog
 @model IndexModel
 @{
     ViewData["Title"] = "JWolfs Event Invitation Generator";
-    var figletFontDirectory = System.IO.Path.Combine(env.WebRootPath, "js", "figlet", "fonts");
-    var figletFonts = System.IO.Directory.Exists(figletFontDirectory)
-        ? System.IO.Directory.GetFiles(figletFontDirectory, "*.js").Select(path => System.IO.Path.GetFileNameWithoutExtension(path)!).Distinct().OrderBy(font => font)
-        : Enumerable.Empty<string>();
 }
 
 <form id="deleteFontForm" method="post" class="d-none">
@@ -53,7 +50,7 @@
                                 <option value="box">Box</option>
                                 <option value="double">Double Line</option>
                                 <option value="star">Stars</option>
-                                @foreach (var font in figletFonts)
+                                @foreach (var font in fontCatalog.Fonts)
                                 {
                                     <option value="figlet:@font">@font</option>
                                 }

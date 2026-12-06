@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+using JWolfsEventPlanning.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +7,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddRazorPages();
 
 builder.Services.AddControllers();
+
+builder.Services.AddSingleton<FigletFontCatalog>();
 
 var app = builder.Build();
 
