@@ -1,9 +1,17 @@
 ﻿@page
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment env
 @model IndexModel
 @{
     ViewData["Title"] = "JWolfs Event Invitation Generator";
+    var figletFontDirectory = System.IO.Path.Combine(env.WebRootPath, "js", "figlet", "fonts");
+    var figletFonts = System.IO.Directory.Exists(figletFontDirectory)
+        ? System.IO.Directory.GetFiles(figletFontDirectory, "*.js").Select(path => System.IO.Path.GetFileNameWithoutExtension(path)!).Distinct().OrderBy(font => font)
+        : Enumerable.Empty<string>();
 }
 
+<form id="deleteFontForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
 <div class="mb-3"><br /></div>
 <div class="container">
 
@@ -45,6 +53,10 @@
                                 <option value="box">Box</option>
                                 <option value="double">Double Line</option>
                                 <option value="star">Stars</option>
+                                @foreach (var font in figletFonts)
+                                {
+                                    <option value="figlet:@font">@font</option>
+                                }
 
                             </select>
                         </div>
@@ -204,6 +216,11 @@
     const customLinkInput = document.getElementById('customLinkInput');
 
     const outputText = document.getElementById('outputText');
+    const figletFontsUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Content("~/js/figlet/fonts/")));
+    const figletModuleUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Content("~/js/figlet/figlet.mjs")));
+    const loadedFigletFonts = new Map();
+    const figletRenderer = import(figletModuleUrl).then(module => module.default);
+    let outputRevision = 0;
 
     // EVENTS
     titleInput.addEventListener('input', updateOutput);
@@ -277,13 +294,17 @@
     }
 
     // TITLE BUILDER
-    function buildTitle(title) {
+    async function buildTitle(title) {
 
         if (!title) {
             title = 'INSERT_TITLE';
         }
 
         const style = titleStyleSelect.value;
+
+        if (style.startsWith('figlet:')) {
+            return renderFigletTitle(title, style.substring('figlet:'.length));
+        }
 
         switch (style) {
 
@@ -302,6 +323,22 @@
             default:
                 return `---- ${title} ----`;
         }
+    }
+
+    async function renderFigletTitle(title, fontName) {
+        let fontPromise = loadedFigletFonts.get(fontName);
+        if (!fontPromise) {
+            const fontUrl = `${figletFontsUrl}${encodeURIComponent(fontName)}.js`;
+            fontPromise = Promise.all([figletRenderer, import(fontUrl)])
+                .then(([figlet, fontModule]) => {
+                    figlet.parseFont(fontName, fontModule.default);
+                    return figlet;
+                });
+            loadedFigletFonts.set(fontName, fontPromise);
+        }
+
+        const figlet = await fontPromise;
+        return figlet.textSync(title, { font: fontName });
     }
 
     // ASCII
@@ -343,7 +380,8 @@
 
 
     // OUTPUT GENERATOR
-    function updateOutput() {
+    async function updateOutput() {
+        const revision = ++outputRevision;
 
         const title = titleInput.value.trim();
         const when = whenInput.value;
@@ -364,7 +402,8 @@
         let message = '';
 
         // TITLE
-        const formattedTitle = buildTitle(title);
+        const formattedTitle = await buildTitle(title);
+        if (revision !== outputRevision) return;
 
         message += `${formattedTitle}\n\n`;
 
